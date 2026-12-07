@@ -1,4 +1,4 @@
-"""Telegram UI and Apipoint API integration for vehicle history checks."""
+"""Telegram menus and Apipoint API integration for vehicle checks."""
 
 import asyncio
 import json
@@ -29,116 +29,67 @@ class VehicleCheckStates(StatesGroup):
     waiting_for_input = State()
 
 
-# Source names and request parameters are taken from the Apipoint docs supplied
-# for this bot. For methods with alternatives the bot selects the matching key.
 CATEGORIES: dict[str, dict[str, Any]] = {
-    "reportjson": {
-        "title": "📑 Полный автомобильный отчёт",
-        "description": "VIN или номер кузова; отчёт формируется асинхронно (50 ₽).",
-        "fields": ["vin_or_frame"],
-    },
-    "api": {
-        "title": "🚘 Информация по параметрам",
-        "description": "VIN или госномер; характеристики и юридические сведения.",
-        "fields": ["vin_or_plate_api"],
-    },
-    "fullapi": {
-        "title": "🧾 Полная информация",
-        "description": "Агрегированная история автомобиля по VIN (25 ₽).",
-        "fields": ["vin"],
-    },
-    "probeg": {
-        "title": "🛣 Получение пробега",
-        "description": "Последняя найденная запись о пробеге по VIN (1,10 ₽).",
-        "fields": ["vin"],
-    },
-    "dtp": {
-        "title": "💥 ДТП по VIN (кэш)",
-        "description": "Сведения о ДТП из кэша по VIN (0,60 ₽).",
-        "fields": ["vin"],
-    },
-    "vindecode": {
-        "title": "🔎 Расшифровка VIN",
-        "description": "Заводские данные автомобиля по VIN (1,10 ₽).",
-        "fields": ["vin"],
-    },
-    "gai": {
-        "title": "🚔 Проверка данных ГИБДД по VIN",
-        "description": "Регистрационные действия, ограничения и розыск (21 ₽).",
-        "fields": ["vin"],
-    },
-    "gosuslugifineinfo": {
-        "title": "🧾 Проверка штрафов",
-        "description": "Проверка по номеру постановления или водительскому удостоверению (1,30 ₽).",
-        "fields": ["fine_identifier"],
-    },
-    "eaistobyvinorgosnum": {
-        "title": "🛠 Пройденные ТО",
-        "description": "Диагностические карты по VIN или госномеру (2 ₽).",
-        "fields": ["vin_or_plate_eaisto"],
-    },
-    "notary": {
-        "title": "⚖️ Проверка залогов по VIN",
-        "description": "Поиск автомобиля в реестре залогов (1,90 ₽).",
-        "fields": ["vin"],
-    },
-    "fts": {
-        "title": "🛃 Таможенное оформление",
-        "description": "Сведения ФТС по VIN (1,40 ₽).",
-        "fields": ["vin"],
-    },
-    "carshering": {
-        "title": "🚗 Использование в каршеринге",
-        "description": "Проверка по государственному номеру.",
-        "fields": ["plate_carshering"],
-    },
-    "pic": {
-        "title": "📷 Фотографии автомобиля",
-        "description": "Поиск архивных фотографий по VIN или госномеру (1,50 ₽).",
-        "fields": ["vin_or_plate_pic"],
-    },
-    "taxi": {
-        "title": "🚕 Проверка по базе такси",
-        "description": "Проверка транспортного средства по госномеру (1,50 ₽).",
-        "fields": ["plate_taxi"],
-    },
-    "otoInfo": {
-        "title": "🏢 Информация по ОТО",
-        "description": "Данные оператора техосмотра; нужен ID из ответа ЕАИСТО (1,60 ₽).",
-        "fields": ["oto_id"],
-    },
+    "reportjson": {"title": "📑 Полный автомобильный отчёт", "description": "Отчёт по VIN или номеру кузова (50 ₽).", "field": "vin_or_frame"},
+    "api": {"title": "🚘 Информация по параметрам", "description": "Технические характеристики и юридические сведения по VIN или госномеру.", "field": "vin_or_plate_api"},
+    "fullapi": {"title": "🧾 Полная информация", "description": "Агрегированная история автомобиля по VIN (25 ₽).", "field": "vin"},
+    "probeg": {"title": "🛣 Получение пробега", "description": "Последняя найденная запись о пробеге по VIN (1,10 ₽).", "field": "vin"},
+    "dtp": {"title": "💥 ДТП по VIN (кэш)", "description": "Сведения о ДТП из кэша по VIN (0,60 ₽).", "field": "vin"},
+    "vindecode": {"title": "🔎 Расшифровка VIN", "description": "Заводские данные автомобиля по VIN (1,10 ₽).", "field": "vin"},
+    "gai": {"title": "🚔 Проверка данных ГИБДД по VIN", "description": "Регистрационные действия, ограничения и розыск (21 ₽).", "field": "vin"},
+    "eaistobyvinorgosnum": {"title": "🛠 Пройденные ТО", "description": "Диагностические карты по VIN или госномеру (2 ₽).", "field": "vin_or_plate_eaisto"},
+    "notary": {"title": "⚖️ Проверка залогов по VIN", "description": "Поиск автомобиля в реестре залогов (1,90 ₽).", "field": "vin"},
+    "fts": {"title": "🛃 Таможенное оформление", "description": "Сведения ФТС по VIN (1,40 ₽).", "field": "vin"},
+    "pic": {"title": "📷 Фотографии автомобиля", "description": "Архивные фото по VIN или госномеру (1,50 ₽).", "field": "vin_or_plate_pic"},
+    "gosuslugifineinfo": {"title": "🧾 Проверка штрафов", "description": "Поиск по УИН или водительскому удостоверению (1,30 ₽).", "field": "fine_identifier"},
+    "carshering": {"title": "🚗 Использование в каршеринге", "description": "Проверка по госномеру.", "field": "plate_carshering"},
+    "taxi": {"title": "🚕 Проверка по базе такси", "description": "Проверка по госномеру (1,50 ₽).", "field": "plate_taxi"},
+    "otoInfo": {"title": "🏢 Информация по ОТО", "description": "Данные оператора техосмотра; нужен ID из ответа ЕАИСТО (1,60 ₽).", "field": "oto_id"},
 }
+
+VIN_CATEGORIES = (
+    "reportjson", "api", "fullapi", "probeg", "dtp", "vindecode",
+    "gai", "eaistobyvinorgosnum", "notary", "fts", "pic",
+)
+OTHER_CATEGORIES = ("gosuslugifineinfo", "carshering", "taxi", "otoInfo")
 
 FIELD_PROMPTS = {
     "vin": "Отправьте 17-значный VIN (латинские буквы и цифры; I, O и Q не используются).",
-    "vin_or_frame": "Отправьте VIN (17 символов) или номер кузова (7–15 латинских букв, цифр или дефисов).",
+    "vin_or_frame": "Отправьте 17-значный VIN или номер кузова (7–15 латинских букв, цифр или дефисов).",
     "vin_or_plate_api": "Отправьте VIN или российский госномер.",
-    "fine_identifier": "Отправьте номер постановления (УИН) или серию и номер водительского удостоверения.",
     "vin_or_plate_eaisto": "Отправьте VIN или российский госномер.",
-    "plate_carshering": "Отправьте российский госномер автомобиля.",
     "vin_or_plate_pic": "Отправьте VIN или российский госномер.",
-    "plate_taxi": "Отправьте российский госномер автомобиля.",
+    "fine_identifier": "Отправьте номер постановления (УИН) или серию и номер водительского удостоверения.",
+    "plate_carshering": "Отправьте российский госномер, например А123ВС77.",
+    "plate_taxi": "Отправьте российский госномер, например А123ВС77.",
     "oto_id": "Отправьте числовой ID оператора ОТО из результата проверки ЕАИСТО.",
 }
 
 
-def category_keyboard() -> InlineKeyboardMarkup:
-    rows = []
-    for source, item in CATEGORIES.items():
-        rows.append([
-            InlineKeyboardButton(
-                text=item["title"],
-                callback_data=f"vehicle:category:{source}",
-            )
+def category_keyboard(group: str | None = None) -> InlineKeyboardMarkup:
+    if group is None:
+        return InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🔎 Проверки по VIN", callback_data="vehicle:menu:vin")],
+            [InlineKeyboardButton(text="📋 Другие проверки", callback_data="vehicle:menu:other")],
+            [InlineKeyboardButton(text="🏠 Главное меню", callback_data="menu:home")],
         ])
-    rows.append([InlineKeyboardButton(text="🏠 Главное меню", callback_data="menu:home")])
+
+    sources = VIN_CATEGORIES if group == "vin" else OTHER_CATEGORIES
+    rows = [
+        [InlineKeyboardButton(text=CATEGORIES[source]["title"], callback_data=f"vehicle:category:{source}")]
+        for source in sources
+    ]
+    rows.extend([
+        [InlineKeyboardButton(text="⬅️ К выбору раздела", callback_data="vehicle:menu")],
+        [InlineKeyboardButton(text="🏠 Главное меню", callback_data="menu:home")],
+    ])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def cancel_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="✖️ Отмена", callback_data="vehicle:cancel")],
-        [InlineKeyboardButton(text="📋 Категории", callback_data="vehicle:menu")],
+        [InlineKeyboardButton(text="📋 Меню проверок", callback_data="vehicle:menu")],
     ])
 
 
@@ -169,8 +120,12 @@ def make_payload(source: str, field: str, raw: str) -> tuple[dict[str, Any] | No
         else:
             value = normalize_plate(value)
             if not PLATE_RE.fullmatch(value):
-                return None, "Введите корректный 17-значный VIN или российский госномер, например А123ВС77."
-            key = {"vin_or_plate_api": "gosnumber", "vin_or_plate_eaisto": "gosnomer", "vin_or_plate_pic": "gosnomer"}[field]
+                return None, "Введите корректный VIN или российский госномер, например А123ВС77."
+            key = {
+                "vin_or_plate_api": "gosnumber",
+                "vin_or_plate_eaisto": "gosnomer",
+                "vin_or_plate_pic": "gosnomer",
+            }[field]
         payload: dict[str, Any] = {"sources": source, key: value}
         if source == "eaistobyvinorgosnum":
             payload["cache"] = True
@@ -188,8 +143,6 @@ def make_payload(source: str, field: str, raw: str) -> tuple[dict[str, Any] | No
         compact = re.sub(r"\s+", "", value).upper()
         if not compact or len(compact) > 40:
             return None, "Проверьте номер постановления или водительского удостоверения и попробуйте ещё раз."
-        # The API accepts either identifier; numeric UINs are sent as numpost,
-        # other document identifiers as vu.
         key = "numpost" if compact.isdigit() else "vu"
         return {"sources": source, key: compact}, None
 
@@ -203,7 +156,7 @@ def make_payload(source: str, field: str, raw: str) -> tuple[dict[str, Any] | No
 
 async def apipoint_post(payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     if not APIPOINT_TOKEN:
-        raise RuntimeError("Не настроен APIPOINT_TOKEN в .env.")
+        raise RuntimeError("Не настроен APIPOINT_TOKEN в переменных окружения Render.")
 
     timeout = aiohttp.ClientTimeout(total=70)
     headers = {
@@ -214,48 +167,44 @@ async def apipoint_post(payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     async with aiohttp.ClientSession(timeout=timeout) as session:
         async with session.post(API_CALL_URL, headers=headers, json=payload) as response:
             try:
-                data = await response.json(content_type=None)
+                body = await response.json(content_type=None)
             except (ValueError, aiohttp.ContentTypeError):
-                return response.status, {"_text": (await response.text())[:1000]}
-            return response.status, data if isinstance(data, dict) else {"_response": data}
+                text = await response.text()
+                return response.status, {"_text": text[:1500]}
+            return response.status, body if isinstance(body, dict) else {"_response": body}
 
 
 def response_text(status: int, data: dict[str, Any], source: str) -> str:
-    if status != 200:
-        return f"Apipoint вернул HTTP {status}.\n{json.dumps(data, ensure_ascii=False, indent=2)[:2500]}"
+    if status != 200 or data.get("status", 200) != 200:
+        return f"❌ Apipoint: HTTP {status}\n{json.dumps(data, ensure_ascii=False, indent=2)[:2500]}"
+
     result = data.get("result")
     source_result = result.get(source) if isinstance(result, dict) else None
-    if data.get("status", 200) != 200:
-        return f"Запрос не выполнен.\n{json.dumps(data, ensure_ascii=False, indent=2)[:2500]}"
     if isinstance(source_result, dict) and source_result.get("error") not in (None, False, 0, ""):
-        return f"Источник {source} вернул ошибку.\n{json.dumps(source_result, ensure_ascii=False, indent=2)[:2500]}"
+        return f"❌ Источник {source} вернул ошибку:\n{json.dumps(source_result, ensure_ascii=False, indent=2)[:2500]}"
 
     lines = [f"✅ Проверка завершена: {CATEGORIES[source]['title']}"]
     if data.get("price") is not None:
         lines.append(f"Цена запроса: {data['price']} ₽")
     if data.get("balance") is not None:
         lines.append(f"Баланс Apipoint: {data['balance']} ₽")
-    if source_result is not None:
-        body = json.dumps(source_result, ensure_ascii=False, indent=2)
-    else:
-        body = json.dumps(data, ensure_ascii=False, indent=2)
+    body = json.dumps(source_result if source_result is not None else data, ensure_ascii=False, indent=2)
     lines.extend(["", body])
     return "\n".join(lines)
 
 
 async def send_long_text(message: Message, text: str) -> None:
-    # Telegram message text limit is 4096 characters; leave headroom.
-    chunks = [text[index:index + 3800] for index in range(0, len(text), 3800)]
-    for chunk in chunks:
-        await message.answer(chunk)
+    for index in range(0, len(text), 3800):
+        await message.answer(text[index:index + 3800])
 
 
 async def get_report_result(message: Message, task_id: int) -> None:
-    await message.answer("⏳ Отчёт создаётся. Проверяю готовность примерно каждые 10 секунд (до 5 минут)…")
-    for attempt in range(30):
+    await message.answer("⏳ Отчёт создаётся. Проверяю готовность каждые 10 секунд, до 5 минут…")
+    for _ in range(30):
         await asyncio.sleep(10)
         status, data = await apipoint_post({"sources": "reportjson", "mode": "check", "id": task_id})
-        report = data.get("result", {}).get("reportjson", {}) if isinstance(data.get("result"), dict) else {}
+        result = data.get("result")
+        report = result.get("reportjson", {}) if isinstance(result, dict) else {}
         task = report.get("Task", {}) if isinstance(report, dict) else {}
         task_status = task.get("Status") if isinstance(task, dict) else None
         if task_status in (1, "1", "Completed", "completed"):
@@ -265,27 +214,25 @@ async def get_report_result(message: Message, task_id: int) -> None:
         if status != 200 or (isinstance(report, dict) and report.get("Error")):
             await send_long_text(message, f"Не удалось проверить статус отчёта.\n{json.dumps(data, ensure_ascii=False, indent=2)[:2500]}")
             return
-        if isinstance(task, dict) and task_status not in (None, 0, "0", "InProgress", "Processing", "Pending"):
-            await send_long_text(message, f"Отчёт завершился с неожиданным статусом {task_status}.\n{json.dumps(data, ensure_ascii=False, indent=2)[:2000]}")
-            return
-    await message.answer(f"Отчёт пока не готов. ID задачи: {task_id}. Попробуйте позже; повторно запросить результат можно через API Apipoint.")
+    await message.answer(f"Отчёт пока не готов. ID задачи: {task_id}. Попробуйте позже.")
 
 
 async def run_check(message: Message, source: str, payload: dict[str, Any]) -> None:
     if not APIPOINT_TOKEN:
-        await message.answer("Apipoint не настроен: добавьте APIPOINT_TOKEN в .env на сервере.")
+        await message.answer("Apipoint не настроен: добавьте APIPOINT_TOKEN в Environment на Render.")
         return
     await message.answer("🔎 Отправляю запрос в Apipoint…")
     try:
         status, data = await apipoint_post(payload)
         if source == "reportjson":
-            report = data.get("result", {}).get("reportjson", {}) if isinstance(data.get("result"), dict) else {}
+            result = data.get("result")
+            report = result.get("reportjson", {}) if isinstance(result, dict) else {}
             task = report.get("Task", {}) if isinstance(report, dict) else {}
             task_id = task.get("ID") if isinstance(task, dict) else None
             if status != 200 or data.get("status", 200) != 200 or not task_id:
                 await send_long_text(message, response_text(status, data, source))
                 return
-            await message.answer(f"Задача отчёта создана. ID: {task_id}. Стоимость по документации: 50 ₽.")
+            await message.answer(f"Задача полного отчёта создана. ID: {task_id}. Стоимость по документации: 50 ₽.")
             await get_report_result(message, int(task_id))
             return
         await send_long_text(message, response_text(status, data, source))
@@ -297,14 +244,18 @@ async def run_check(message: Message, source: str, payload: dict[str, Any]) -> N
         await message.answer("Не удалось подключиться к Apipoint.")
 
 
-@dp.message(Command("vehicle"))
-async def vehicle_command(message: Message, state: FSMContext) -> None:
+async def show_vehicle_menu(message: Message, state: FSMContext) -> None:
     await state.clear()
     await message.answer(
-        "🚘 <b>Проверка автомобиля</b>\n\nВыберите категорию. Платные запросы списываются с баланса вашего аккаунта Apipoint.",
+        "🚘 <b>Проверка автомобиля</b>\n\nВыберите раздел:",
         parse_mode="HTML",
         reply_markup=category_keyboard(),
     )
+
+
+@dp.message(Command("vehicle"))
+async def vehicle_command(message: Message, state: FSMContext) -> None:
+    await show_vehicle_menu(message, state)
 
 
 @dp.callback_query(F.data == "vehicle:menu")
@@ -312,9 +263,30 @@ async def vehicle_menu_callback(callback: CallbackQuery, state: FSMContext) -> N
     await state.clear()
     await callback.answer()
     if isinstance(callback.message, Message):
+        await callback.message.answer("🚘 Выберите раздел:", reply_markup=category_keyboard())
+
+
+@dp.callback_query(F.data == "vehicle:menu:vin")
+async def vehicle_vin_menu_callback(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    await callback.answer()
+    if isinstance(callback.message, Message):
         await callback.message.answer(
-            "🚘 Выберите категорию проверки:",
-            reply_markup=category_keyboard(),
+            "🔎 <b>Проверки по VIN</b>\nВыберите нужную категорию:",
+            parse_mode="HTML",
+            reply_markup=category_keyboard("vin"),
+        )
+
+
+@dp.callback_query(F.data == "vehicle:menu:other")
+async def vehicle_other_menu_callback(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    await callback.answer()
+    if isinstance(callback.message, Message):
+        await callback.message.answer(
+            "📋 <b>Другие проверки</b>\nВыберите категорию:",
+            parse_mode="HTML",
+            reply_markup=category_keyboard("other"),
         )
 
 
@@ -323,7 +295,7 @@ async def vehicle_cancel_callback(callback: CallbackQuery, state: FSMContext) ->
     await state.clear()
     await callback.answer("Отменено")
     if isinstance(callback.message, Message):
-        await callback.message.answer("Проверка отменена. Для нового запроса отправьте /vehicle.")
+        await callback.message.answer("Проверка отменена.", reply_markup=category_keyboard())
 
 
 @dp.callback_query(F.data.startswith("vehicle:category:"))
@@ -338,25 +310,27 @@ async def vehicle_category_callback(callback: CallbackQuery, state: FSMContext) 
     await state.set_state(VehicleCheckStates.waiting_for_input)
     await callback.answer()
     if isinstance(callback.message, Message):
+        field = category["field"]
         await callback.message.answer(
-            f"{category['title']}\n{category['description']}\n\n{FIELD_PROMPTS[category['fields'][0]]}",
+            f"{category['title']}\n{category['description']}\n\n{FIELD_PROMPTS[field]}",
             reply_markup=cancel_keyboard(),
         )
 
 
 @dp.message(VehicleCheckStates.waiting_for_input)
 async def vehicle_input(message: Message, state: FSMContext) -> None:
-    raw = (message.text or "").strip()
     data = await state.get_data()
     source = data.get("vehicle_source")
     category = CATEGORIES.get(source)
     if not category:
         await state.clear()
-        await message.answer("Сессия проверки устарела. Отправьте /vehicle и выберите категорию заново.")
+        await message.answer("Сессия устарела. Отправьте /vehicle и выберите категорию заново.")
         return
-    payload, error = make_payload(source, category["fields"][0], raw)
+
+    payload, error = make_payload(source, category["field"], message.text or "")
     if error:
         await message.answer(error, reply_markup=cancel_keyboard())
         return
+
     await state.clear()
     await run_check(message, source, payload or {})
