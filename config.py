@@ -11,6 +11,7 @@ load_dotenv(Path(__file__).with_name(".env"))
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 REEF_API_KEY = os.getenv("REEF_API_KEY")
+APIPOINT_TOKEN = os.getenv("APIPOINT_TOKEN")
 ADMIN_USER_ID_TEXT = os.getenv("ADMIN_USER_ID")
 
 if not BOT_TOKEN:
