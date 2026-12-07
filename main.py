@@ -22,6 +22,7 @@ from config import (
 import margin_calc
 import search_drom
 import search_avito
+import vehicle_check
 
 
 # ---------- Главное меню ----------
@@ -68,6 +69,12 @@ def assistant_keyboard() -> InlineKeyboardMarkup:
             ],
             [
                 InlineKeyboardButton(
+                    text="🔎 Проверка автомобиля",
+                    callback_data="menu:vehicle",
+                )
+            ],
+            [
+                InlineKeyboardButton(
                     text="🧮 Калькулятор сделки",
                     callback_data="menu:margin",
                 )
@@ -95,6 +102,7 @@ async def start_command(
         "🚘 <b>Добро пожаловать в Авто-помощник</b>\n\n"
         "Я могу помочь вам:\n"
         "• искать автомобили на Drom и Avito;\n"
+        "• выполнить проверки автомобиля через Apipoint;\n"
         "• подобрать объявления по марке, модели и региону;\n"
         "• установить максимальную цену поиска;\n"
         "• рассчитать расходы и прибыль по сделке;\n"
@@ -162,6 +170,22 @@ async def open_assistant(
         )
 
 
+@dp.callback_query(F.data == "menu:vehicle")
+async def open_vehicle_checks(
+    callback: CallbackQuery,
+    state: FSMContext,
+) -> None:
+    await callback.answer()
+    await state.clear()
+    if isinstance(callback.message, Message):
+        await callback.message.answer(
+            "🚘 <b>Проверка автомобиля</b>\n\n"
+            "Выберите категорию. Запросы оплачиваются с баланса Apipoint:",
+            parse_mode="HTML",
+            reply_markup=vehicle_check.category_keyboard(),
+        )
+
+
 @dp.callback_query(F.data == "menu:tips")
 async def open_tips(callback: CallbackQuery) -> None:
     await callback.answer()
@@ -194,15 +218,15 @@ async def open_about(callback: CallbackQuery) -> None:
         await callback.message.answer(
             "📘 <b>О боте</b>\n\n"
             "Авто-помощник объединяет поиск объявлений "
-            "на Drom и Avito с калькулятором сделки.\n\n"
+            "на Drom и Avito с проверками Apipoint и калькулятором сделки.\n\n"
             "<b>Возможности:</b>\n"
             "• поиск по марке и модели;\n"
+            "• проверки VIN, ДТП, пробега и ГИБДД;\n"
             "• выбор региона;\n"
             "• ограничение максимальной цены;\n"
             "• расчёт прибыли, маржи и ROI;\n"
             "• советы перед покупкой автомобиля.\n\n"
-            "Данные объявлений получаются через ReefAPI "
-            "и могут обновляться.",
+            "Данные получаются из ReefAPI и Apipoint и могут обновляться.",
             parse_mode="HTML",
             reply_markup=main_menu_keyboard(),
         )
@@ -241,8 +265,10 @@ async def show_help(message: Message) -> None:
     await message.answer(
         "📘 <b>Инструкция</b>\n\n"
         "<b>Автопомощник</b>\n"
-        "Нажмите «Автопомощник», затем выберите Drom, "
-        "Avito или калькулятор сделки.\n\n"
+        "Нажмите «Автопомощник», затем выберите Drom, Avito, "
+        "проверку автомобиля или калькулятор сделки.\n\n"
+        "<b>Проверка автомобиля</b>\n"
+        "Выберите категорию и отправьте VIN, госномер или другой параметр.\n\n"
         "<b>Drom</b>\n"
         "Выберите марку, модель, регион и максимальную цену.\n\n"
         "<b>Avito</b>\n"
